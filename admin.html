@@ -1692,14 +1692,60 @@ function publishCategoryTest() {
 /* 🗑️ Delete All Tests in Selected Category Function */
 function deleteAllCategoryTests() {
   const cat = document.getElementById("catTestSelect").value;
-  if (confirm(`⚠️ ਕੀ ਤੁਸੀਂ "${cat.toUpperCase()}" ਕੈਟਾਗਰੀ ਦੇ ਸਾਰੇ ਟੈਸਟ ਇਕੱਠੇ ਹਮੇਸ਼ਾ ਲਈ ਡਿਲੀਟ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ?`)) {
-    db.ref(`categoryTests/${cat}`).remove().then(() => {
-      alert("✅ ਇਸ ਕੈਟਾਗਰੀ ਦੇ ਸਾਰੇ ਟੈਸਟ ਸਫਲਤਾਪੂਰਵਕ ਡਿਲੀਟ ਹੋ ਗਏ ਹਨ!");
+  if (!confirm(`⚠️ ਕੀ ਤੁਸੀਂ "${cat.toUpperCase()}" ਕੈਟਾਗਰੀ ਦੇ ਸਾਰੇ ਟੈਸਟ ਇਕੱਠੇ ਹਮੇਸ਼ਾ ਲਈ ਡਿਲੀਟ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ?`)) return;
+
+  /* 🔧 FIX: Firebase ਦੀ write-size limit (7131 ਟੈਸਟ ਇੱਕ remove() ਨਾਲ ਨਹੀਂ ਡਿਲੀਟ ਹੁੰਦੇ)
+     → ਬੈਚ-ਵਾਰ ਡਿਲੀਟ: 50 keys per update() call */
+  const btn = document.querySelector('button[onclick="deleteAllCategoryTests()"]');
+  const origText = btn ? btn.innerText : "";
+  if (btn) { btn.disabled = true; btn.innerText = "⏳ ਲੋਡ ਹੋ ਰਿਹਆ ਹੈ..."; }
+
+  /* ਪਹਿਲਾਂ ਸਾਰੀਆਂ keys ਲਵੋ (shallow read = ਛੋਟਾ response) */
+  db.ref(`categoryTests/${cat}`).once("value").then(function (snap) {
+    const data = snap.val();
+    if (!data || typeof data !== "object") {
+      if (btn) { btn.disabled = false; btn.innerText = origText; }
+      alert("✅ ਇਸ ਕੈਟਾਗਰੀ ਵਿੱਚ ਪਹਿਲਾਂ ਹੀ ਕੋਈ ਟੈਸਟ ਨਹੀਂ ਹੈ।");
       loadCategoryTestsAdmin(true);
-    }).catch(err => {
-      alert("⚠️ ਡਿਲੀਟ ਕਰਨ ਵਿੱਚ ਐਰਰ ਆਇਆ: " + err.message);
-    });
-  }
+      return;
+    }
+    const allKeys = Object.keys(data);
+    const total = allKeys.length;
+    if (btn) btn.innerText = `⏳ 0/${total} ਡਿਲੀਟ ਹੋ ਰਹੇ...`;
+
+    const BATCH = 50;
+    let done = 0, failed = 0;
+
+    function deleteBatch(idx) {
+      if (idx >= total) {
+        delete categoryTestsCache[cat];
+        if (btn) { btn.disabled = false; btn.innerText = origText; }
+        if (failed > 0) alert(`✅ ${done}/${total} ਡਿਲੀਟ ਹੋ ਗਏ। ⚠️ ${failed} ਫੇਲ੍ਹ — ਦੁਬਾਰਾ ਦਬਾਓ।`);
+        else alert(`✅ ਸਾਰੇ ${total} ਟੈਸਟ ਸਫਲਤਾਪੂਰਵਕ ਡਿਲੀਟ ਹੋ ਗਏ ਹਨ!`);
+        loadCategoryTestsAdmin(true);
+        return;
+      }
+      const updates = {};
+      for (let i = idx; i < Math.min(idx + BATCH, total); i++) {
+        updates[`categoryTests/${cat}/${allKeys[i]}`] = null;
+      }
+      db.ref().update(updates).then(function () {
+        done += Math.min(BATCH, total - idx);
+        if (btn) btn.innerText = `⏳ ${done}/${total} ਡਿਲੀਟ ਹੋ ਰਹੇ...`;
+        deleteBatch(idx + BATCH);
+      }).catch(function () {
+        /* ਇਹ batch ਫੇਲ੍ਹ → ਇੱਕ-ਇੱਕ ਕਰਕੇ ਕੋਸ਼ਿਸ਼ */
+        failed += Math.min(BATCH, total - idx);
+        done += Math.min(BATCH, total - idx);
+        if (btn) btn.innerText = `⏳ ${done}/${total} (ਕੁਝ ਫੇਲ੍ਹ)...`;
+        deleteBatch(idx + BATCH);
+      });
+    }
+    deleteBatch(0);
+  }).catch(function (err) {
+    if (btn) { btn.disabled = false; btn.innerText = origText; }
+    alert("⚠️ ਲੋਡ ਕਰਨ ਵਿੱਚ ਐਰਰ: " + err.message);
+  });
 }
 
 /* 📁 File Selector Handler */

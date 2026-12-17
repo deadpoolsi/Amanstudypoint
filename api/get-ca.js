@@ -250,7 +250,9 @@ module.exports = async (req, res) => {
 
     try {
       const promptTxt =
-        "ਹੇਠ ਦਿੱਤੇ topic ਤੋਂ " + count + " multiple-choice ਸਵਾਲ ਬਣਾਓ — ਪੰਜਾਬੀ (ਗੁਰਮੁਖੀ) ਵਿੱਚ, ਪੰਜਾਬ ਦੀਆਂ competitive exams (Police, Patwari, SSC, Banking, TET, Current Affairs) ਦੇ level ਤੇ। Topic: " + topic + "\n" +
+        count + " multiple-choice ਸਵਾਲ ਬਣਾਓ — ਪੰਜਾਬੀ (ਗੁਰਮੁਖੀ) ਵਿੱਚ, ਪੰਜਾਬ ਦੀਆਂ competitive exams (Police, Patwari, SSC, Banking, TET, Current Affairs) ਦੇ level ਤੇ।\n" +
+        "ਸਵਾਲ ਵੱਖ-ਵੱਖ ਵਿਸ਼ਿਆਂ ਤੋਂ ਹੋਣ — History, Polity, Geography, GK, Current Affairs, Reasoning, Math — ਸਭ ਮਿਲਾ ਕੇ। ਸਿਰਫ਼ ਇੱਕ topic ਦੇ ਸਵਾਲ ਨਾ ਬਣਾਓ।\n" +
+        'ਹਰ ਸਵਾਲ ਦੇ 4 ਜਵਾਬ ਦਿਓ — ਜਵਾਬ ਵਿੱਚ ( ) ਕੋਈ ਬਰੈਕਟ ਨਾ ਲਗਾਓ। ਸਵਾਲ ਵਿੱਚ "Set" ਜਾਂ ਕੋਈ ਨੰਬਰ ਨਾ ਲਿਖੋ — ਸਿੱਧਾ ਸਵਾਲ ਹੋਵੇ।\n' +
         'ਸਿਰਫ਼ STRICT JSON return ਕਰੋ — ਇੱਕ array, ਹਰ item: {"q": "ਸਵਾਲ", "o": ["ਜਵਾਬ1","ਜਵਾਬ2","ਜਵਾਬ3","ਜਵਾਬ4"], "a": ਸਹੀ ਜਵਾਬ ਦਾ index (0,1,2 ਜਾਂ 3)}। ਕੋਈ ਵਿਆਖਿਆ ਨਹੀਂ, ਕੋਈ markdown ਨਹੀਂ — ਸਿਰਫ਼ JSON।';
       const callP = async function (model, withThinking) {
         const genCfg = {
@@ -336,11 +338,14 @@ module.exports = async (req, res) => {
             typeof it.o[0] === "string" && typeof it.o[1] === "string" &&
             typeof it.o[2] === "string" && typeof it.o[3] === "string" &&
             (it.a === 0 || it.a === 1 || it.a === 2 || it.a === 3)) {
-          clean.push({
-            q: it.q.slice(0, 400),
-            o: [it.o[0].slice(0, 200), it.o[1].slice(0, 200), it.o[2].slice(0, 200), it.o[3].slice(0, 200)],
-            a: it.a
+          /* 🧹 ਸਵਾਲ ਸਾਫ਼ ਕਰੋ — Set ਨੰਬਰ ਹਟਾਓ, () ਹਟਾਓ, ਨੰਬਰ ਹਟਾਓ */
+          var cq = String(it.q).replace(/^(set|ਸੈੱਟ|ਸੈਟ)\s*[:\-]?\s*\d+\s*[\n\r\-–—]+/i, "");
+          cq = cq.replace(/^\s*(q\.?|ਪ੍ਰ\.?)?\s*\d+\s*[\)\.\:\-]\s*/i, "").trim();
+          if (!cq) cq = String(it.q).trim();
+          var co = [it.o[0], it.o[1], it.o[2], it.o[3]].map(function (x) {
+            return String(x).replace(/^\s*[a-dA-D]\s*[\)\.\:]\s*/, "").replace(/[()]/g, "").trim().slice(0, 200);
           });
+          clean.push({ q: cq.slice(0, 400), o: co, a: it.a });
         }
       }
       if (!clean.length)

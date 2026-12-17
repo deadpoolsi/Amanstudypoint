@@ -49,6 +49,37 @@ function stripAnswer(q) {
   return copy;
 }
 
+/* 🧹 QUESTION/OPTION CLEANER — "Set 6990" ਹਟਾਓ, () ਹਟਾਓ, ਨੰਬਰ ਹਟਾਓ */
+function cleanQuestion(q) {
+  if (!q || typeof q !== "object") return q;
+  const cleaned = Object.assign({}, q);
+  /* ਸਵਾਲ ਦਾ ਟੈਕਸਟ ਸਾਫ਼ ਕਰੋ */
+  if (typeof cleaned.q === "string") {
+    let t = cleaned.q;
+    /* "Set: 6990" / "Set 6990" / "set-6990" / "ਸੈੱਟ 6990" ਵਰਗੀਆਂ ਲਾਈਨਾਂ ਹਟਾਓ */
+    t = t.replace(/^(set|ਸੈੱਟ|ਸੈਟ)\s*[:\-]?\s*\d+\s*[\n\r]+/i, "");
+    t = t.replace(/^(set|ਸੈੱਟ|ਸੈਟ)\s*[:\-]?\s*\d+\s*[-–—]\s*/i, "");
+    /* ਸ਼ੁਰੂ ਵਿੱਚ ਨੰਬਰ ਹਟਾਓ: "1. ", "Q1. ", "Q.1 ", "੧. " ਆਦਿ */
+    t = t.replace(/^\s*(q\.?|ਪ੍ਰ\.?|ਸ\.?)?\s*\d+\s*[\)\.\:\-]\s*/i, "");
+    /* ਵਾਧੂ ਖਾਲੀ ਲਾਈਨਾਂ ਹਟਾਓ */
+    t = t.replace(/^\s+/, "").replace(/\s+$/, "");
+    cleaned.q = t;
+  }
+  /* ਵਿਕਲਪਾਂ ਵਿੱਚੋਂ () ਹਟਾਓ (ਹਿੰਟ ਹਟਾਉਣ ਲਈ) */
+  if (Array.isArray(cleaned.options)) {
+    cleaned.options = cleaned.options.map(function (opt) {
+      if (typeof opt !== "string") return opt;
+      let o = opt;
+      /* ਪਹਿਲਾਂ A) B) C) D) ਵਰਗੇ ਅੱਖਰ ਹਟਾਓ (ਬਰੈਕਟ ਹਟਾਉਣ ਤੋਂ ਪਹਿਲਾਂ) */
+      o = o.replace(/^\s*[a-dA-D]\s*[\)\.\:]\s*/, "");
+      /* ਫੇਰ ( ) ਬਰੈਕਟ ਹਟਾਓ — ਸਮੱਗਰੀ ਰੱਖੋ */
+      o = o.replace(/[()]/g, "");
+      return o.replace(/^\s+/, "").replace(/\s+$/, "");
+    });
+  }
+  return cleaned;
+}
+
 // Firebase idToken verify karo + email match karo
 async function verifyIdentity(idToken, expectedPhone) {
   try {
@@ -105,7 +136,7 @@ module.exports = async (req, res) => {
         `${FIREBASE_DB_URL}/dailyQuiz.json?auth=${FIREBASE_DB_SECRET}`
       );
       const quiz = await r.json();
-      const questions = Array.isArray(quiz) ? quiz.map(stripAnswer) : [];
+      const questions = Array.isArray(quiz) ? quiz.map(function(q) { return stripAnswer(cleanQuestion(q)); }) : [];
       return res.status(200).json({ success: true, questions: questions });
     }
 
@@ -158,7 +189,7 @@ module.exports = async (req, res) => {
 
     return res
       .status(200)
-      .json({ success: true, questions: questions.map(stripAnswer), isFreeDemo: isFreeDemo });
+      .json({ success: true, questions: questions.map(function(q) { return stripAnswer(cleanQuestion(q)); }), isFreeDemo: isFreeDemo });
   } catch (e) {
     return res.status(500).json({ success: false, message: "Server error" });
   }

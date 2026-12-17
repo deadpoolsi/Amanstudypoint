@@ -1649,6 +1649,13 @@ function parseQuestions(text) {
       }
     }
     if (qText && optA && optB) {
+      /* 🧹 ਸਫ਼ਾਈ — "Set 6990" ਹਟਾਓ, () ਹਟਾਓ, ਨੰਬਰ ਹਟਾਓ */
+      qText = qText.replace(/^(set|ਸੈੱਟ|ਸੈਟ)\s*[:\-]?\s*\d+\s*[\n\r\-–—]+/i, "");
+      qText = qText.replace(/^\s*(q\.?|ਪ੍ਰ\.?)?\s*\d+\s*[\)\.\:\-]\s*/i, "").trim();
+      optA = optA.replace(/^\s*[a-dA-D]\s*[\)\.\:]\s*/, "").replace(/[()]/g, "").trim();
+      optB = optB.replace(/^\s*[a-dA-D]\s*[\)\.\:]\s*/, "").replace(/[()]/g, "").trim();
+      if (optC) optC = optC.replace(/^\s*[a-dA-D]\s*[\)\.\:]\s*/, "").replace(/[()]/g, "").trim();
+      if (optD) optD = optD.replace(/^\s*[a-dA-D]\s*[\)\.\:]\s*/, "").replace(/[()]/g, "").trim();
       quizArray.push({ q: qText, options: [optA, optB, optC || "None", optD || "None"], answer: correctIndex });
     }
   }
